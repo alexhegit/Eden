@@ -4,6 +4,7 @@ from eden.managers.terms.curricula.locomotion import AverageEpisodeLengthTracker
 from eden.managers.terms.curricula.motion import MotionBasePoseThresholdCurriculum
 from eden.managers.terms.curricula.rewards import PenaltyCurriculum, StageRewardWeightCurriculum
 from eden.managers.terms.curricula.success_guided import SuccessGuidedSampling
+from eden.managers.terms.curricula.terrain_level import TerrainLevelSampling
 from eden.managers.terms.curricula.velocity import VelocityCommandCurriculum
 
 __all__ = [
@@ -12,5 +13,6 @@ __all__ = [
     "PenaltyCurriculum",
     "StageRewardWeightCurriculum",
     "SuccessGuidedSampling",
+    "TerrainLevelSampling",
     "VelocityCommandCurriculum",
 ]

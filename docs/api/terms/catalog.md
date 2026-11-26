@@ -2,7 +2,7 @@
 
 # Term Catalog
 
-Every term registered in Eden (246 of them) with the parameters it accepts, generated from the registries themselves. This is the complete list; the guide's [Terms & Registries](../../guides/terms.md) page explains how to write and wire one up.
+Every term registered in Eden (248 of them) with the parameters it accepts, generated from the registries themselves. This is the complete list; the guide's [Terms & Registries](../../guides/terms.md) page explains how to write and wire one up.
 
 - **Bold** parameters are required — omit one and `configure()` raises before the env is built.
 - A term's parameters are the keys of its `params={...}` dict (function terms) or its `configure()` fields (class terms). The fields *every* term of a kind carries are listed once, under that kind.
@@ -369,7 +369,7 @@ Every term registered in Eden (246 of them) with the parameters it accepts, gene
 
 ## event terms
 
-32 registered.
+33 registered.
 
 - Function terms: `EventTerm.configure(func=events.<term>, params={...})` — `from eden import events`, `from eden.terms import EventTerm`
 - Class terms: `<ClassName>.configure(<field>=...)` — import it from the module its section names
@@ -420,6 +420,7 @@ Every term registered in Eden (246 of them) with the parameters it accepts, gene
 
 | Term | Form | Parameters | Summary |
 |---|---|---|---|
+| `reset_base_on_terrain_cell` | class `ResetBaseOnTerrainCell` | `entity_name: str = 'robot'`, `pos_x_range: Vec2FType = (-0.5, 0.5)`, `pos_y_range: Vec2FType = (-0.5, 0.5)`, `pos_z_range: Vec2FType = (0.01, 0.05)`, `sampler: str \| None = None`, `terrain_entity_name: str = 'terrain'`, `yaw_range: Vec2FType = (-3.14, 3.14)` | Place the base on a terrain cell drawn at each reset. |
 | `reset_base_state_uniform` | function | **`entity_name: str`**, `pos_x_range: Vec2FType = (-0.5, 0.5)`, `pos_y_range: Vec2FType = (-0.5, 0.5)`, `pos_z_range: Vec2FType = (0.0, 0.0)`, `roll_range: Vec2FType = (0.0, 0.0)`, `pitch_range: Vec2FType = (0.0, 0.0)`, `yaw_range: Vec2FType = (-3.14, 3.14)` | Reset the base to its default pose, offset and rotated at random. |
 | `reset_dofs_by_offset` | function | **`entity_name: str`**, `dofs_pos_range: Vec2FType = (-0.1, 0.1)`, `dofs_vel_range: Vec2FType \| None = None` | Reset DOFs to ``default + U(offset)``, clamped to soft limits. |
 | `reset_dofs_by_scale` | function | **`entity_name: str`**, `dofs_pos_scale_range: Vec2FType = (0.95, 1.05)` | Reset DOFs to ``default * U(scale)`` per env/DOF; velocities to 0. |
@@ -439,7 +440,7 @@ Every term registered in Eden (246 of them) with the parameters it accepts, gene
 
 ## curriculum terms
 
-6 registered.
+7 registered.
 
 - Class terms: `<ClassName>.configure(<field>=...)` — import it from the module its section names
 
@@ -467,6 +468,12 @@ Every term registered in Eden (246 of them) with the parameters it accepts, gene
 | Term | Form | Parameters | Summary |
 |---|---|---|---|
 | `success_guided_sampling` | class `SuccessGuidedSampling` | `concentration: float = 5.0`, `floor: float = 1e-08`, `history: int = 100`, `success_term: str \| None = None`, `target: float = 0.66`, `temperature: float = 2.0` | Draw each resetting env's reset configuration with probability peaked at a target success rate. |
+
+### `eden.managers.terms.curricula.terrain_level`
+
+| Term | Form | Parameters | Summary |
+|---|---|---|---|
+| `terrain_level_sampling` | class `TerrainLevelSampling` | `down_term: str = 'fell_over'`, `max_init_level: int = 2`, `terrain_entity_name: str = 'terrain'`, `up_term: str = 'time_out'` | Move each env one terrain row up or down per episode. |
 
 ### `eden.managers.terms.curricula.velocity`
 

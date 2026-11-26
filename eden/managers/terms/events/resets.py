@@ -101,7 +101,7 @@ def reset_base_state_uniform(
 
 @EVENT_TERM_REGISTRY.register()
 class ResetBaseOnTerrainCell(EventTerm):
-    """Place the base on the origin of a terrain cell drawn at each reset.
+    """Place the base on a terrain cell drawn at each reset.
 
     The cell is drawn from every cell of the terrain grid: uniformly when ``sampler`` is ``None``, or by the named
     curriculum term when it is an adaptive :class:`~eden.managers.resets.sampling.ResetConfigSampler`. The base

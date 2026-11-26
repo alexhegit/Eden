@@ -1,0 +1,143 @@
+"""``TerrainLevelSampling`` in ``eden/managers/terms/curricula/terrain_level.py``.
+
+The curriculum places a box on the cells of a 3-row, 2-column flat terrain grid through the real
+``ResetBaseOnTerrainCell`` event. Episodes end through two termination terms on the box's height: ``lifted``
+(above 1 m, the up term) and ``dropped`` (below 0.2 m, the down term). The box rests at 0.5 m otherwise, so
+neither fires until a test places it.
+"""
+
+from __future__ import annotations
+
+import pytest
+import torch
+
+from eden.envs.base import env_class_for_config
+from eden.managers.termination_manager import TERMINATION_TERM_REGISTRY
+from eden.managers.terms.curricula.terrain_level import TerrainLevelSampling
+from eden.managers.terms.events.resets import ResetBaseOnTerrainCell
+from eden.options import BoxOptions, EnvOptions, SceneOptions, TerrainOptions
+from eden.options.managers.curricula import CurriculumManagerOptions
+from eden.options.managers.events import EventManagerOptions
+from eden.options.managers.terminations import TerminationManagerOptions
+from eden.terms import DoneTerm
+from eden.utils.configs import EdenRLConfig
+from eden.utils.terrains import FlatTerrain
+
+pytestmark = pytest.mark.requires_genesis
+
+NUM_ENVS = 8
+NUM_ROWS = 3
+NUM_COLS = 2
+RESTING = 0.5
+LIFTED, DROPPED = 2.0, 0.05
+
+
+@TERMINATION_TERM_REGISTRY.register()
+def tl_test_box_lifted(env) -> torch.Tensor:
+    return env.entities["box"].get_pos()[:, 2] > 1.0
+
+
+@TERMINATION_TERM_REGISTRY.register()
+def tl_test_box_dropped(env) -> torch.Tensor:
+    return env.entities["box"].get_pos()[:, 2] < 0.2
+
+
+def _config() -> EdenRLConfig:
+    return EdenRLConfig(
+        env_options=EnvOptions(num_envs=NUM_ENVS),
+        scene_options=SceneOptions(
+            terrain=TerrainOptions(
+                subterrain_size=(8.0, 8.0),
+                terrain_generators=[[FlatTerrain.configure(), FlatTerrain.configure()] for _ in range(NUM_ROWS)],
+            ),
+            box=BoxOptions(size=(0.1, 0.1, 0.1), default_root_pos=(0.0, 0.0, RESTING)),
+        ),
+        termination_options=TerminationManagerOptions(
+            lifted=DoneTerm.configure(func=tl_test_box_lifted),
+            dropped=DoneTerm.configure(func=tl_test_box_dropped),
+        ),
+        curriculum_options=CurriculumManagerOptions(
+            terrain_level=TerrainLevelSampling.configure(up_term="lifted", down_term="dropped", max_init_level=0),
+        ),
+        event_options=EventManagerOptions(
+            reset_base=ResetBaseOnTerrainCell.configure(entity_name="box", sampler="terrain_level"),
+        ),
+    )
+
+
+@pytest.fixture(scope="module")
+def level_env():
+    config = _config()
+    env = env_class_for_config(config).from_config(config, show_viewer=False)
+    env.build()
+    env.reset()
+    return env
+
+
+def _term(env) -> TerrainLevelSampling:
+    return env.curriculum_manager.get_term("terrain_level")
+
+
+def _step_from(env, set_box_heights, heights) -> None:
+    """Place the boxes, then take one step: the terminations grade the placement and the done envs reset."""
+    set_box_heights(env, heights)
+    env.step(torch.zeros(NUM_ENVS, 0, device=env.device))
+
+
+def _box_rows(env) -> torch.Tensor:
+    """The terrain row of the cell each box rests over, read from its position."""
+    origins = env.entities["terrain"].subterrain_origins.reshape(-1, 3)
+    nearest = torch.cdist(env.entities["box"].get_pos()[:, :2], origins[:, :2]).argmin(dim=1)
+    return torch.div(nearest, NUM_COLS, rounding_mode="floor")
+
+
+def test_episode_ending_on_up_term_moves_each_env_one_row_up(level_env, set_box_heights):
+    term = _term(level_env)
+    assert term.terrain_levels.tolist() == [0] * NUM_ENVS
+
+    _step_from(level_env, set_box_heights, [LIFTED] * NUM_ENVS)
+
+    assert term.terrain_levels.tolist() == [1] * NUM_ENVS
+    assert _box_rows(level_env).tolist() == [1] * NUM_ENVS
+
+
+def test_episode_ending_on_down_term_moves_each_env_one_row_down_and_stops_at_row_zero(level_env, set_box_heights):
+    term = _term(level_env)
+
+    _step_from(level_env, set_box_heights, [DROPPED] * NUM_ENVS)
+    assert term.terrain_levels.tolist() == [0] * NUM_ENVS
+
+    _step_from(level_env, set_box_heights, [DROPPED] * NUM_ENVS)
+    assert term.terrain_levels.tolist() == [0] * NUM_ENVS
+
+
+def test_episode_ending_on_neither_term_keeps_its_row(level_env, set_box_heights):
+    term = _term(level_env)
+    _step_from(level_env, set_box_heights, [LIFTED] * NUM_ENVS)
+    assert term.terrain_levels.tolist() == [1] * NUM_ENVS
+
+    _step_from(level_env, set_box_heights, [RESTING] * NUM_ENVS)
+
+    assert term.terrain_levels.tolist() == [1] * NUM_ENVS
+
+
+def test_env_passing_the_top_row_restarts_on_a_row_of_the_grid(level_env, set_box_heights):
+    term = _term(level_env)
+    _step_from(level_env, set_box_heights, [LIFTED] * NUM_ENVS)
+    assert term.terrain_levels.tolist() == [2] * NUM_ENVS
+
+    _step_from(level_env, set_box_heights, [LIFTED] * NUM_ENVS)
+
+    levels = term.terrain_levels
+    assert ((levels >= 0) & (levels < NUM_ROWS)).all()
+    assert _box_rows(level_env).tolist() == levels.tolist()
+
+
+def test_checkpoint_restores_each_env_row(level_env, set_box_heights):
+    term = _term(level_env)
+    _step_from(level_env, set_box_heights, [LIFTED] * NUM_ENVS)
+    levels = term.terrain_levels.clone()
+
+    term.load_state_dict(term.state_dict())
+
+    assert term.terrain_levels.tolist() == levels.tolist()

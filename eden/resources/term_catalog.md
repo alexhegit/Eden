@@ -2,7 +2,7 @@
 
 # Term Catalog
 
-Every term registered in Eden (246 of them): registry key, class name for a class term, and summary, under the module that defines it. Parameters are not listed — `eden terms --grep <name>` (or `python -m eden terms --grep <name>`) prints a term's parameters, types and defaults, and marks the required ones.
+Every term registered in Eden (248 of them): registry key, class name for a class term, and summary, under the module that defines it. Parameters are not listed — `eden terms --grep <name>` (or `python -m eden terms --grep <name>`) prints a term's parameters, types and defaults, and marks the required ones.
 
 ## action terms (14)
 
@@ -259,7 +259,7 @@ Every term registered in Eden (246 of them): registry key, class name for a clas
 - `operator_velocity_command` (`OperatorVelocityCommand`) — SE(2) velocity command driven live by a human, from a keyboard or a gamepad.
 - `uniform_velocity_command` (`UniformVelocityCommand`) — SE(2) velocity command sampled from a uniform distribution.
 
-## event terms (32)
+## event terms (33)
 
 - Function terms: `EventTerm.configure(func=events.<term>, params={...})` — `from eden import events`, `from eden.terms import EventTerm`
 - Class terms: `<ClassName>.configure(<field>=...)` — import it from the module its section names
@@ -298,6 +298,7 @@ Every term registered in Eden (246 of them): registry key, class name for a clas
 - `place_uniform` — —
 
 `eden.managers.terms.events.resets`:
+- `reset_base_on_terrain_cell` (`ResetBaseOnTerrainCell`) — Place the base on a terrain cell drawn at each reset.
 - `reset_base_state_uniform` — Reset the base to its default pose, offset and rotated at random.
 - `reset_dofs_by_offset` — Reset DOFs to ``default + U(offset)``, clamped to soft limits.
 - `reset_dofs_by_scale` — Reset DOFs to ``default * U(scale)`` per env/DOF; velocities to 0.
@@ -309,7 +310,7 @@ Every term registered in Eden (246 of them): registry key, class name for a clas
 `eden.managers.terms.events.state_buffer`:
 - `reset_from_state_buffer` (`ResetFromStateBuffer`) — Restore each resetting env to one stored row of a reset-state buffer file.
 
-## curriculum terms (6)
+## curriculum terms (7)
 
 - Class terms: `<ClassName>.configure(<field>=...)` — import it from the module its section names
 
@@ -325,6 +326,9 @@ Every term registered in Eden (246 of them): registry key, class name for a clas
 
 `eden.managers.terms.curricula.success_guided`:
 - `success_guided_sampling` (`SuccessGuidedSampling`) — Draw each resetting env's reset configuration with probability peaked at a target success rate.
+
+`eden.managers.terms.curricula.terrain_level`:
+- `terrain_level_sampling` (`TerrainLevelSampling`) — Move each env one terrain row up or down per episode.
 
 `eden.managers.terms.curricula.velocity`:
 - `velocity_command_curriculum` (`VelocityCommandCurriculum`) — Curriculum that progressively expands velocity command ranges.

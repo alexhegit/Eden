@@ -7,22 +7,15 @@ from typing import TYPE_CHECKING
 import torch
 
 import eden as en
-from eden.utils.configs import (
-    EnvOptions,
-    EventManagerOptions,
-    SceneOptions,
-    ObservationManagerOptions,
-    TerminationManagerOptions,
-)
 from eden import events
+from eden.managers import TERMINATION_TERM_REGISTRY
+from eden.managers.modifiers.observations import UniformNoise
+from eden.managers.terms.curricula.terrain_level import TerrainLevelSampling
+from eden.managers.terms.observations.locomotion import GridScanDots
 from eden.options import ObservationGroupOptions
 from eden.options.entities import TerrainOptions
-from eden.terms import DoneTerm
-from eden.managers.terms.observations.locomotion import GridScanDots
-from eden.managers.modifiers.observations import UniformNoise
-from eden.managers import TERMINATION_TERM_REGISTRY
-from eden.tasks import TASK_REGISTRY
 from eden.options.learning.rsl_rl import RslRlOnPolicyRunnerOptions
+from eden.tasks import TASK_REGISTRY
 from eden.tasks.velocity_tracking.base_config import (
     VelocityTrackingBaseConfig,
     VelocityTrackingObsMod,
@@ -30,6 +23,15 @@ from eden.tasks.velocity_tracking.base_config import (
     _CRITIC_OBSERVATIONS,
     _POLICY_OBSERVATIONS,
     _TERMINATIONS,
+)
+from eden.terms import DoneTerm
+from eden.utils.configs import (
+    CurriculumManagerOptions,
+    EnvOptions,
+    EventManagerOptions,
+    ObservationManagerOptions,
+    SceneOptions,
+    TerminationManagerOptions,
 )
 from eden.utils.terrains import (
     FlatTerrain,
@@ -180,11 +182,12 @@ class VelocityTrackingTerrainConfig(VelocityTrackingBaseConfig):
       at 0.1 m resolution).
     - ``out_of_terrain_bounds`` termination to end episodes when the robot
       wanders beyond the terrain boundary.
+    - Terrain-level curriculum (``TerrainLevelSampling``): an env moves one
+      difficulty row up when its episode times out and one row down when it
+      falls.
 
     Not yet implemented (relative to mjlab rough):
 
-    - Terrain curriculum (difficulty level progression based on walking
-      distance).
     - Critic-only obs (``foot_height``, ``foot_air_time``,
       ``foot_contact``, ``foot_contact_forces``) and contact-based rewards
       (``feet_air_time``, ``foot_swing_height``, ``soft_landing``).
@@ -235,9 +238,15 @@ class VelocityTrackingTerrainConfig(VelocityTrackingBaseConfig):
             "reset_base": events.ResetBaseOnTerrainCell.configure(
                 entity_name="robot",
                 terrain_entity_name="terrain",
+                sampler="terrain_level",
             ),
         },
     )
+
+    # The base config's velocity-command curriculum is kept, and the terrain level is added beside it.
+    curriculum_options: CurriculumManagerOptions = VelocityTrackingBaseConfig.model_fields[
+        "curriculum_options"
+    ].default.model_copy(update={"terrain_level": TerrainLevelSampling.configure()})
 
     scene_options: SceneOptions = _TERRAIN_SCENE
     # Same runner as the base, only the experiment (log dir) name differs; the robot mod
