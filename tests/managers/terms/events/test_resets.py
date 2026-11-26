@@ -9,6 +9,7 @@ import torch
 from genesis.utils.geom import transform_by_quat
 
 from eden.managers.terms.events.resets import (
+    ResetBaseOnTerrainCell,
     reset_base_state_uniform,
     reset_dofs_by_offset,
     reset_dofs_by_scale,
@@ -270,3 +271,46 @@ def test_a_base_reset_zeroes_the_velocities_on_either_path(env, restore_state, n
     vel = entity.get_dofs_vel(dofs_idx_local=list(range(6)))
     assert (vel[mask] == 0).all()
     torch.testing.assert_close(vel[~mask], torch.full((2, 6), 0.4))
+
+
+CELL_GRID = 2
+CELL_ENVS = 64
+
+
+@pytest.fixture(scope="module")
+def cell_env():
+    """A box spawned over a flat terrain grid of ``CELL_GRID`` x ``CELL_GRID`` cells, ``CELL_ENVS`` envs."""
+    from eden.options import BoxOptions, EnvOptions, SceneOptions, TerrainOptions
+    from eden.utils.configs import EdenConfig
+    from eden.utils.terrains import FlatTerrain
+
+    return build_env(
+        EdenConfig(
+            env_options=EnvOptions(num_envs=CELL_ENVS),
+            scene_options=SceneOptions(
+                terrain=TerrainOptions(
+                    subterrain_size=(8.0, 8.0),
+                    terrain_generators=[
+                        [FlatTerrain.configure(), FlatTerrain.configure()],
+                        [FlatTerrain.configure(), FlatTerrain.configure()],
+                    ],
+                ),
+                box=BoxOptions(size=(0.1, 0.1, 0.1), default_root_pos=(0.0, 0.0, 0.5)),
+            ),
+        )
+    )
+
+
+def test_reset_base_on_terrain_cell_spawns_each_env_on_a_cell(cell_env, make_term):
+    term = make_term(ResetBaseOnTerrainCell, cell_env, entity_name="box")
+    box = cell_env.entities["box"]
+    origins = cell_env.entities["terrain"].subterrain_origins.reshape(-1, 3)
+
+    term.compute(None)
+
+    pos = box.get_pos()
+    nearest = torch.cdist(pos[:, :2], origins[:, :2]).argmin(dim=1)
+    offset = pos - origins[nearest]
+    assert (offset[:, :2].abs() <= 0.5 + 1e-6).all()
+    assert ((offset[:, 2] >= 0.51 - 1e-6) & (offset[:, 2] <= 0.55 + 1e-6)).all()
+    assert torch.unique(nearest).numel() == origins.shape[0]

@@ -9,10 +9,12 @@ import torch
 import eden as en
 from eden.utils.configs import (
     EnvOptions,
+    EventManagerOptions,
     SceneOptions,
     ObservationManagerOptions,
     TerminationManagerOptions,
 )
+from eden import events
 from eden.options import ObservationGroupOptions
 from eden.options.entities import TerrainOptions
 from eden.terms import DoneTerm
@@ -224,6 +226,17 @@ class VelocityTrackingTerrainConfig(VelocityTrackingBaseConfig):
                 "margin": 3.0,
             },
         ),
+    )
+
+    # The base pose is drawn from a terrain cell, replacing the base config's reset_base, which spawns every env
+    # within half a metre of the world origin.
+    event_options: EventManagerOptions = VelocityTrackingBaseConfig.model_fields["event_options"].default.model_copy(
+        update={
+            "reset_base": events.ResetBaseOnTerrainCell.configure(
+                entity_name="robot",
+                terrain_entity_name="terrain",
+            ),
+        },
     )
 
     scene_options: SceneOptions = _TERRAIN_SCENE

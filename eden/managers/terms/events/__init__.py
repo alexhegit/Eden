@@ -31,6 +31,7 @@ from eden.managers.terms.events.placement import (
 from eden.managers.terms.events.solver import set_contact_sol_params
 from eden.managers.terms.events.state_buffer import ResetFromStateBuffer
 from eden.managers.terms.events.resets import (
+    ResetBaseOnTerrainCell,
     reset_base_state_uniform,
     reset_dofs_by_offset,
     reset_dofs_by_scale,
@@ -55,6 +56,7 @@ __all__ = [
     "RandomizeMassShift",
     "RandomizeStartupDofsPosBias",
     "RandomizeTorqueNoise",
+    "ResetBaseOnTerrainCell",
     "PlaceFromLayouts",
     "PlaceGaussian",
     "place_constant_xy",
