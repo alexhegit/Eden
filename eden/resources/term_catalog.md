@@ -328,7 +328,7 @@ Every term registered in Eden (248 of them): registry key, class name for a clas
 - `success_guided_sampling` (`SuccessGuidedSampling`) — Draw each resetting env's reset configuration with probability peaked at a target success rate.
 
 `eden.managers.terms.curricula.terrain_level`:
-- `terrain_level_sampling` (`TerrainLevelSampling`) — Move each env a terrain row up after a long episode, down after a fall.
+- `terrain_level_sampling` (`TerrainLevelSampling`) — Move each env a terrain row up after a tracked episode, down after a fall.
 
 `eden.managers.terms.curricula.velocity`:
 - `velocity_command_curriculum` (`VelocityCommandCurriculum`) — Curriculum that progressively expands velocity command ranges.

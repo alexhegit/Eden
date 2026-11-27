@@ -17,7 +17,7 @@ from eden.managers.resets.sampling import ResetConfigSampler
 
 @CURRICULUM_TERM_REGISTRY.register()
 class TerrainLevelSampling(CurriculumTerm, ResetConfigSampler):
-    """Move each env a terrain row up after a long episode, down after a fall.
+    """Move each env a terrain row up after a tracked episode, down after a fall.
 
     On each reset of an env, the episode that just ended moves its row: one down when ``down_term`` fired, one up
     when it did not fire, lasted at least ``up_frac`` of the maximum episode length, and its mean ``track_term``

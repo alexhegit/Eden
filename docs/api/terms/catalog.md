@@ -473,7 +473,7 @@ Every term registered in Eden (248 of them) with the parameters it accepts, gene
 
 | Term | Form | Parameters | Summary |
 |---|---|---|---|
-| `terrain_level_sampling` | class `TerrainLevelSampling` | `down_term: str = 'fell_over'`, `max_init_level: int = 2`, `min_track_reward: float = 0.6`, `terrain_entity_name: str = 'terrain'`, `track_term: str = 'track_linear_velocity'`, `up_frac: float = 0.5` | Move each env a terrain row up after a long episode, down after a fall. |
+| `terrain_level_sampling` | class `TerrainLevelSampling` | `down_term: str = 'fell_over'`, `max_init_level: int = 2`, `min_track_reward: float = 0.6`, `terrain_entity_name: str = 'terrain'`, `track_term: str = 'track_linear_velocity'`, `up_frac: float = 0.5` | Move each env a terrain row up after a tracked episode, down after a fall. |
 
 ### `eden.managers.terms.curricula.velocity`
 
