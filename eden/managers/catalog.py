@@ -605,9 +605,8 @@ def render_index(entries: Sequence[TermEntry]) -> str:
         "",
         (
             f"Every term registered in Eden ({len(entries)} of them): registry key, class name for a class "
-            "term, and summary, under the module that defines it. Parameters are not listed — "
-            "`eden terms --grep <name>` (or `python -m eden terms --grep <name>`) prints a term's "
-            "parameters, types and defaults, and marks the required ones."
+            "term, and summary, under the module that defines it. Parameters are not listed -- "
+            "`eden terms --grep <name>` prints a term's parameters, types and defaults, and marks the required ones."
         ),
         "",
     ]
