@@ -1,7 +1,7 @@
 """Terrain-level curriculum: each env moves up and down the difficulty rows of its terrain grid.
 
-:class:`TerrainLevelSampling` owns each env's difficulty row. An episode that ends on ``up_term`` moves its env
-one row up, one that ends on ``down_term`` moves it one row down. It is a
+:class:`TerrainLevelSampling` owns each env's difficulty row. An episode that falls moves its env one row down, and one
+that lasts long enough without falling moves it one row up. It is a
 :class:`~eden.managers.resets.sampling.ResetConfigSampler` over the terrain cells: the reset event that places the
 robot binds it and calls :meth:`TerrainLevelSampling.sample`, because the reset events run before the curriculum
 manager's own ``reset()`` (see :mod:`eden.managers.resets.sampling`).
@@ -17,14 +17,14 @@ from eden.managers.resets.sampling import ResetConfigSampler
 
 @CURRICULUM_TERM_REGISTRY.register()
 class TerrainLevelSampling(CurriculumTerm, ResetConfigSampler):
-    """Move each env one terrain row up or down per episode.
+    """Move each env a terrain row up after a long episode, down after a fall.
 
-    On each reset of an env, the episode that just ended moves its row: one up when ``up_term`` fired, one down
-    when ``down_term`` fired, and unchanged otherwise, which covers a bounds exit or a solver error. A down move
-    takes priority when both fire on the same step. An env whose row would pass the top restarts on a uniformly
-    random row. A first spawn draws its row uniformly from ``[0, max_init_level]``, and every reset draws its
-    column uniformly over the grid. At eval (``env.training`` False) the cell is drawn uniformly over the whole grid
-    and no row moves, so evaluation grades the policy on the full terrain.
+    On each reset of an env, the episode that just ended moves its row: one down when ``down_term`` fired, one up
+    when it did not fire and lasted at least ``up_frac`` of the maximum episode length, and unchanged otherwise.
+    An env whose row would pass the top restarts on a uniformly random row. A first spawn draws its row uniformly
+    from ``[0, max_init_level]``, and every reset draws its column uniformly over the grid. At eval
+    (``env.training`` False) the cell is drawn uniformly over the whole grid and no row moves, so evaluation grades
+    the policy on the full terrain.
 
     The bound configuration set is the grid of terrain cells, ordered row by row: cell ``row * num_cols + col``.
 
@@ -32,29 +32,31 @@ class TerrainLevelSampling(CurriculumTerm, ResetConfigSampler):
     ----------
     terrain_entity_name
         Terrain entity whose ``subterrain_origins`` grid gives the number of rows and columns.
-    up_term
-        Termination term whose firing at an episode's end moves its env up one row, e.g. ``time_out``.
     down_term
         Termination term whose firing at an episode's end moves its env down one row, e.g. ``fell_over``.
+    up_frac
+        Fraction of the maximum episode length an episode must last, without ``down_term``, to move its env up.
+        Must lie in (0, 1].
     max_init_level
         Highest row a first spawn can draw.
     """
 
     terrain_entity_name: str = "terrain"
-    up_term: str = "time_out"
     down_term: str = "fell_over"
+    up_frac: float = 0.5
     max_init_level: int = 2
 
     def build(self) -> None:
+        if not 0.0 < self.up_frac <= 1.0:
+            raise ValueError(f"TerrainLevelSampling: up_frac={self.up_frac!r} must lie in (0, 1].")
         terrain = self._env.entities[self.terrain_entity_name]
         self._num_levels, self._num_cols = terrain.subterrain_origins.shape[:2]
         terminations = self._env.termination_manager
-        for term_name in (self.up_term, self.down_term):
-            if term_name not in terminations.active_terms:
-                raise ValueError(
-                    f"TerrainLevelSampling: termination term '{term_name}' is not active. Active termination terms: "
-                    f"{', '.join(terminations.active_terms) or '(none)'}."
-                )
+        if self.down_term not in terminations.active_terms:
+            raise ValueError(
+                f"TerrainLevelSampling: down_term='{self.down_term}' is not an active termination term. Active "
+                f"termination terms: {', '.join(terminations.active_terms) or '(none)'}."
+            )
         max_init = min(self.max_init_level, self._num_levels - 1)
         with torch.inference_mode(False):
             self._first_spawn_levels = torch.randint(0, max_init + 1, (self.num_envs,), device=self.device)
@@ -95,8 +97,9 @@ class TerrainLevelSampling(CurriculumTerm, ResetConfigSampler):
             & (self._env.episode_length_buf > 0)
         )
         fell = ended & terminations.get_term_dones(self.down_term)
-        reached_top = ended & terminations.get_term_dones(self.up_term) & ~fell
-        levels = self.terrain_levels + reached_top.long() - fell.long()
+        lasted = self._env.episode_length_buf >= self.up_frac * self._env.max_episode_length
+        survived = ended & ~fell & lasted
+        levels = self.terrain_levels + survived.long() - fell.long()
         # Envs that passed the top row restart on a uniformly random row; no env goes below row 0.
         random_levels = torch.randint(0, self._num_levels, levels.shape, device=self.device)
         levels = torch.where(levels >= self._num_levels, random_levels, levels).clamp(min=0)
